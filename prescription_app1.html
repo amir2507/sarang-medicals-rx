@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Sarang Medicals Prescription Manager</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <!-- Tesseract.js (OCR) -->
+  <script src="https://unpkg.com/tesseract.js@v6.0.0/dist/tesseract.min.js"></script>
+
+  <!-- SheetJS (Excel export) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --primary: #1976d2;
+      --primary-dark: #155a9c;
+      --danger: #d32f2f;
+      --bg: #f3f4f6;
+      --card-bg: #ffffff;
+      --border: #e5e7eb;
+      --text-main: #111827;
+      --text-muted: #6b7280;
+      --radius-lg: 14px;
+      --shadow-soft: 0 10px 25px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top left, #e0f2fe, #f9fafb);
+      color: var(--text-main);
+    }
+    header {
+      padding: 16px 20px 10px;
+      background: transparent;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(16px);
+    }
+    .app-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .app-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), #38bdf8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 700;
+      font-size: 18px;
+      box-shadow: 0 8px 18px rgba(37, 99, 235, 0.35);
+    }
+    .app-heading {
+      margin: 0;
+      font-size: 18px;
+    }
+    .app-subtitle {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .tabs {
+      margin: 8px 16px 0;
+      padding: 4px;
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 999px;
+      display: flex;
+      gap: 4px;
+      box-shadow: 0 8px 18px rgba(148, 163, 184, 0.35);
+    }
+    .tab {
+      flex: 1;
+      border-radius: 999px;
+      text-align: center;
+      padding: 8px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--text-muted);
+      border: none;
+      background: transparent;
+      transition: all 0.2s ease;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .tab span.icon { font-size: 16px; }
+    .tab.active {
+      background: #0f172a;
+      color: #e5f2ff;
+      box-shadow: 0 8px 16px rgba(15, 23, 42, 0.6);
+    }
+    .page {
+      padding: 16px;
+      padding-bottom: 90px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-soft);
+      padding: 16px;
+      margin-bottom: 16px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .card-title {
+      font-size: 16px;
+      margin: 0;
+    }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    label {
+      display: block;
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .field-wrapper { margin-top: 4px; position: relative; }
+    input[type="text"],
+    input[type="date"],
+    textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+      background: #f9fafb;
+    }
+    input[type="text"]::placeholder,
+    textarea::placeholder { color: #9ca3af; }
+    input[type="text"]:focus,
+    input[type="date"]:focus,
+    textarea:focus {
+      border-color: var(--primary);
+      background: #ffffff;
+      box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.15);
+    }
+    textarea { min-height: 90px; resize: vertical; }
+    input[type="file"] {
+      font-size: 13px;
+      border-radius: 999px;
+      border: 1px dashed #cbd5f5;
+      padding: 8px 10px;
+      width: 100%;
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+    .hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+    .img-preview {
+      max-width: 100%;
+      border-radius: 12px;
+      margin-top: 10px;
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 24px rgba(15, 23, 42, 0.24);
+    }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: none;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #fff;
+      box-shadow: 0 10px 20px rgba(37, 99, 235, 0.45);
+    }
+    .btn-secondary {
+      background: #0f172a;
+      color: #e5e7eb;
+    }
+    .btn-ghost {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      color: var(--text-main);
+    }
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+    }
+    .btn:disabled { opacity: 0.6; cursor: default; box-shadow: none; }
+    .records-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    #searchInput { flex: 1; min-width: 150px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 4px;
+    }
+    th, td {
+      padding: 7px 6px;
+      border-bottom: 1px solid #e5e7eb;
+      text-align: left;
+    }
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      background: #f9fafb;
+    }
+    tr:nth-child(even) td { background: #f9fafb; }
+    .tag-image {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #3730a3;
+      display: inline-block;
+    }
+    .empty-state {
+      padding: 12px 4px 2px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .hidden { display: none; }
+    .bottom-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 8px 14px 12px;
+      background: linear-gradient(to top, rgba(15, 23, 42, 0.98), rgba(15, 23, 42, 0.82));
+      display: flex;
+      justify-content: center;
+      z-index: 30;
+    }
+    .bottom-bar-inner {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      gap: 8px;
+    }
+    .bottom-bar .btn {
+      flex: 1;
+      justify-content: center;
+      border-radius: 999px;
+    }
+    @media (min-width: 768px) {
+      .page { padding-top: 8px; padding-bottom: 40px; }
+      .bottom-bar {
+        position: static;
+        background: transparent;
+        padding: 0 16px 16px;
+      }
+      .bottom-bar-inner { justify-content: flex-end; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="app-title">
+    <div class="app-icon">Rx</div>
+    <div>
+      <h1 class="app-heading">Sarang Medicals Prescription Manager</h1>
+      <p class="app-subtitle">Capture, search and export prescriptions in one tap</p>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="capture">
+      <span class="icon">📷</span><span>Capture</span>
+    </button>
+    <button class="tab" data-tab="entry">
+      <span class="icon">✏️</span><span>Manual</span>
+    </button>
+    <button class="tab" data-tab="records">
+      <span class="icon">📂</span><span>Records</span>
+    </button>
+  </div>
+</header>
+
+<main class="page">
+
+  <!-- Capture Tab -->
+  <section id="tab-capture">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Capture prescription</h2>
+        <span class="pill">Step 1 · Image</span>
+      </div>
+
+      <label for="imageInput">Prescription photo</label>
+      <div class="field-wrapper">
+        <input type="file" id="imageInput" accept="image/*" capture="environment" />
+      </div>
+      <p class="hint">Use your rear camera in good light for best recognition.</p>
+
+      <img id="imagePreview" class="img-preview hidden" alt="Prescription preview" />
+
+      <div class="btn-row">
+        <button id="btnExtract" class="btn btn-secondary" disabled>
+          <span>Run OCR</span>
+        </button>
+        <button id="btnClearImage" class="btn btn-ghost hidden">
+          Clear image
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Extracted text</h2>
+        <span class="pill">Step 2 · Review</span>
+      </div>
+      <label for="ocrText">OCR output</label>
+      <div class="field-wrapper">
+        <textarea id="ocrText" placeholder="Extracted text from the prescription will appear here."></textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Prescription details</h2>
+        <span class="pill">Step 3 · Save</span>
+      </div>
+
+      <label>Patient name</label>
+      <div class="field-wrapper">
+        <input type="text" id="patientNameCapture" placeholder="e.g. Rohan Sharma" />
+      </div>
+
+      <label>Doctor name</label>
+      <div class="field-wrapper">
+        <input type="text" id="doctorNameCapture" placeholder="e.g. Dr. Mehta" />
+      </div>
+
+      <label>Prescribed medicines</label>
+      <div class="field-wrapper">
+        <textarea id="medicinesCapture" placeholder="List medicines and dosage."></textarea>
+      </div>
+
+      <label>Prescribed date</label>
+      <div class="field-wrapper">
+        <input type="date" id="dateCapture" />
+      </div>
+    </div>
+  </section>
+
+  <!-- Manual Entry Tab -->
+  <section id="tab-entry" class="hidden">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Add manually</h2>
+        <span class="pill">No image</span>
+      </div>
+
+      <label>Patient name</label>
+      <div class="field-wrapper">
+        <input type="text" id="patientNameManual" placeholder="e.g. Rohan Sharma" />
+      </div>
+
+      <label>Doctor name</label>
+      <div class="field-wrapper">
+        <input type="text" id="doctorNameManual" placeholder="e.g. Dr. Mehta" />
+      </div>
+
+      <label>Prescribed medicines</label>
+      <div class="field-wrapper">
+        <textarea id="medicinesManual" placeholder="List medicines and dosage."></textarea>
+      </div>
+
+      <label>Prescribed date</label>
+      <div class="field-wrapper">
+        <input type="date" id="dateManual" />
+      </div>
+    </div>
+  </section>
+
+  <!-- Records Tab -->
+  <section id="tab-records" class="hidden">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Saved prescriptions</h2>
+        <span class="pill">Search & export</span>
+      </div>
+
+      <div class="records-toolbar">
+        <input type="text" id="searchInput" placeholder="Search by patient or doctor" />
+        <button id="btnDownloadExcel" class="btn btn-ghost">
+          ⬇️ Excel
+        </button>
+        <button id="btnClearAll" class="btn btn-danger">
+          Clear all
+        </button>
+      </div>
+
+      <table id="recordsTable">
+        <thead>
+        <tr>
+          <th>#</th>
+          <th>Patient</th>
+          <th>Doctor</th>
+          <th>Medicines</th>
+          <th>Date</th>
+          <th>Image</th>
+          <th></th>
+        </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+
+      <div id="emptyState" class="empty-state hidden">
+        No prescriptions saved yet. Capture or add a record to see it here.
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="bottom-bar">
+  <div class="bottom-bar-inner">
+    <button id="btnSaveActive" class="btn btn-primary">
+      💾 Save record
+    </button>
+  </div>
+</div>
+
+<script>
+  // Tabs
+  const tabs = document.querySelectorAll('.tab');
+  const sectionCapture = document.getElementById('tab-capture');
+  const sectionEntry = document.getElementById('tab-entry');
+  const sectionRecords = document.getElementById('tab-records');
+
+  function setActiveTab(name) {
+    sectionCapture.classList.add('hidden');
+    sectionEntry.classList.add('hidden');
+    sectionRecords.classList.add('hidden');
+
+    if (name === 'capture') sectionCapture.classList.remove('hidden');
+    if (name === 'entry') sectionEntry.classList.remove('hidden');
+    if (name === 'records') {
+      sectionRecords.classList.remove('hidden');
+      renderTable(records);
+    }
+
+    tabs.forEach(t => t.classList.remove('active'));
+    document.querySelector('.tab[data-tab="'+name+'"]').classList.add('active');
+  }
+
+  tabs.forEach(t => t.addEventListener('click', () => setActiveTab(t.dataset.tab)));
+
+  // Storage
+  let records = [];
+  function loadRecords() {
+    const raw = localStorage.getItem('prescriptionRecords');
+    if (!raw) { records = []; return; }
+    try { records = JSON.parse(raw) || []; }
+    catch { records = []; }
+  }
+  function saveRecords() {
+    localStorage.setItem('prescriptionRecords', JSON.stringify(records));
+  }
+
+  // Image & OCR
+  const imageInput = document.getElementById('imageInput');
+  const imagePreview = document.getElementById('imagePreview');
+  const btnExtract = document.getElementById('btnExtract');
+  const btnClearImage = document.getElementById('btnClearImage');
+  const ocrText = document.getElementById('ocrText');
+  let currentImageDataUrl = null;
+
+  imageInput.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      currentImageDataUrl = ev.target.result;
+      imagePreview.src = currentImageDataUrl;
+      imagePreview.classList.remove('hidden');
+      btnExtract.disabled = false;
+      btnClearImage.classList.remove('hidden');
+    };
+    reader.readAsDataURL(file);
+  });
+
+  btnClearImage.addEventListener('click', () => {
+    currentImageDataUrl = null;
+    imageInput.value = '';
+    imagePreview.classList.add('hidden');
+    btnExtract.disabled = true;
+    btnClearImage.classList.add('hidden');
+    ocrText.value = '';
+  });
+
+  btnExtract.addEventListener('click', async () => {
+    if (!currentImageDataUrl) return;
+    btnExtract.disabled = true;
+    btnExtract.textContent = 'Running OCR...';
+
+    try {
+      const result = await Tesseract.recognize(currentImageDataUrl, 'eng');
+      ocrText.value = result.data.text;
+    } catch (err) {
+      console.error(err);
+      alert('OCR failed. You can still save details manually.');
+    }
+
+    btnExtract.textContent = 'Run OCR';
+    btnExtract.disabled = false;
+  });
+
+  // Add record
+  function addRecord(p, d, m, dt, img) {
+    records.push({
+      id: Date.now(),
+      patientName: p || '',
+      doctorName: d || '',
+      medicines: m || '',
+      date: dt || '',
+      imageDataUrl: img || null
+    });
+    saveRecords();
+    alert('Record saved.');
+  }
+
+  // Capture fields
+  const patientNameCapture = document.getElementById('patientNameCapture');
+  const doctorNameCapture = document.getElementById('doctorNameCapture');
+  const medicinesCapture = document.getElementById('medicinesCapture');
+  const dateCapture = document.getElementById('dateCapture');
+
+  // Manual fields
+  const patientNameManual = document.getElementById('patientNameManual');
+  const doctorNameManual = document.getElementById('doctorNameManual');
+  const medicinesManual = document.getElementById('medicinesManual');
+  const dateManual = document.getElementById('dateManual');
+
+  function clearCaptureForm() {
+    patientNameCapture.value = '';
+    doctorNameCapture.value = '';
+    medicinesCapture.value = '';
+    dateCapture.value = '';
+    ocrText.value = '';
+    currentImageDataUrl = null;
+    imageInput.value = '';
+    imagePreview.classList.add('hidden');
+    btnExtract.disabled = true;
+    btnClearImage.classList.add('hidden');
+  }
+
+  function clearManualForm() {
+    patientNameManual.value = '';
+    doctorNameManual.value = '';
+    medicinesManual.value = '';
+    dateManual.value = '';
+  }
+
+  // Bottom save button
+  const btnSaveActive = document.getElementById('btnSaveActive');
+
+  btnSaveActive.addEventListener('click', () => {
+    const activeTab = document.querySelector('.tab.active').dataset.tab;
+
+    if (activeTab === 'capture') {
+      const p = patientNameCapture.value.trim();
+      const d = doctorNameCapture.value.trim();
+      const m = medicinesCapture.value.trim();
+      const dt = dateCapture.value;
+      if (!p && !d && !m && !dt && !currentImageDataUrl) {
+        alert('Please fill some details or capture an image.');
+        return;
+      }
+      addRecord(p, d, m, dt, currentImageDataUrl);
+      clearCaptureForm();   // clear after save
+    }
+
+    if (activeTab === 'entry') {
+      const p = patientNameManual.value.trim();
+      const d = doctorNameManual.value.trim();
+      const m = medicinesManual.value.trim();
+      const dt = dateManual.value;
+      if (!p && !d && !m && !dt) {
+        alert('Please fill at least one field.');
+        return;
+      }
+      addRecord(p, d, m, dt, null);
+      clearManualForm();    // clear after save
+    }
+
+    if (activeTab === 'records') {
+      alert('Use Capture or Manual tab to add a new record.');
+    }
+
+    renderTable(records);
+  });
+
+  // Records, search, image download
+  const tableBody = document.querySelector('#recordsTable tbody');
+  const searchInput = document.getElementById('searchInput');
+  const emptyState = document.getElementById('emptyState');
+
+  function downloadImage(dataUrl, filename) {
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  function renderTable(rows) {
+    tableBody.innerHTML = '';
+    if (!rows.length) {
+      emptyState.classList.remove('hidden');
+      return;
+    }
+    emptyState.classList.add('hidden');
+
+    rows.forEach((r, index) => {
+      const tr = document.createElement('tr');
+      const hasImg = !!r.imageDataUrl;
+
+      tr.innerHTML = `
+        <td>${index + 1}</td>
+        <td>${r.patientName}</td>
+        <td>${r.doctorName}</td>
+        <td>${r.medicines}</td>
+        <td>${r.date}</td>
+        <td>
+          ${hasImg
+            ? `<button class="btn btn-ghost btn-xs btn-download" data-id="${r.id}" style="font-size:11px;padding:4px 8px;border-radius:999px;">Download</button>`
+            : '<span class="tag-image">No image</span>'}
+        </td>
+        <td>
+          <button class="btn btn-ghost btn-xs btn-delete" data-id="${r.id}" style="font-size:11px;padding:4px 8px;border-radius:999px;color:#b91c1c;">
+            Delete
+          </button>
+        </td>
+      `;
+      tableBody.appendChild(tr);
+    });
+
+    document.querySelectorAll('.btn-download').forEach(btn => {
+      btn.onclick = () => {
+        const id = Number(btn.dataset.id);
+        const rec = records.find(r => r.id === id);
+        if (!rec || !rec.imageDataUrl) {
+          alert('No image attached to this record.');
+          return;
+        }
+        const name = (rec.patientName || 'prescription').replace(/\s+/g, '_');
+        downloadImage(rec.imageDataUrl, name + '.png');
+      };
+    });
+
+    document.querySelectorAll('.btn-delete').forEach(btn => {
+      btn.onclick = () => {
+        const id = Number(btn.dataset.id);
+        if (!confirm('Delete this record?')) return;
+        records = records.filter(r => r.id !== id);
+        saveRecords();
+        applySearch();
+      };
+    });
+  }
+
+  function applySearch() {
+    const q = searchInput.value.trim().toLowerCase();
+    if (!q) {
+      renderTable(records);
+      return;
+    }
+    const filtered = records.filter(r =>
+      (r.patientName || '').toLowerCase().includes(q) ||
+      (r.doctorName || '').toLowerCase().includes(q)
+    );
+    renderTable(filtered);
+  }
+
+  searchInput.addEventListener('input', applySearch);
+
+  // Excel export
+  const btnDownloadExcel = document.getElementById('btnDownloadExcel');
+  btnDownloadExcel.addEventListener('click', () => {
+    if (!records.length) {
+      alert('No records to export.');
+      return;
+    }
+
+    const data = [['Patient Name', 'Doctor Name', 'Medicines', 'Date']];
+    records.forEach(r => {
+      data.push([r.patientName, r.doctorName, r.medicines, r.date]);
+    });
+
+    const ws = XLSX.utils.aoa_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Prescriptions');
+    XLSX.writeFile(wb, 'prescriptions.xlsx');
+  });
+
+  // Clear all
+  const btnClearAll = document.getElementById('btnClearAll');
+  btnClearAll.addEventListener('click', () => {
+    if (!confirm('Clear all records?')) return;
+    records = [];
+    saveRecords();
+    renderTable(records);
+  });
+
+  // Init
+  loadRecords();
+  renderTable(records);
+  setActiveTab('capture');
+</script>
+</body>
+</html>
